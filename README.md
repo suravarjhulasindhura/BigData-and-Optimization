@@ -1,91 +1,69 @@
-# BigData-and-Optimization
-# Inventory Optimization for Retail
+# Retail Inventory Optimization
 
-A data-driven approach to solving inventory management challenges in retail using advanced optimization techniques and big data analytics.
+**Business question:** how much stock should each of 10,000 products carry to minimize total inventory cost, the trade-off between holding too much and running out, without exceeding warehouse capacity?
 
-## 📋 Project Overview
+**Result:** the best solver cut modeled total inventory cost by **32.6% (from $12.0M to $8.1M)**. It shifted stock toward products with high stockout risk and raised average warehouse utilization from **16.7% to 27.1%**.
 
-This project addresses the fundamental challenge of inventory management in retail environments by leveraging mathematical optimization and data analysis. The goal is to determine optimal stock levels that minimize costs while maximizing customer satisfaction and reducing waste.
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/suravarjhulasindhura/BigData-and-Optimization/blob/main/6304FinalProj.ipynb)
 
-## 🎯 Problem Statement
+---
+
+## Problem statement
 
 Retail businesses face a critical balancing act:
-- *Overstocking* leads to increased storage costs, capital tied up, and potential waste (especially for perishable goods)
-- *Understocking* results in lost sales, customer dissatisfaction, and missed revenue opportunities
+- **Overstocking** leads to increased storage costs, capital tied up, and potential waste (especially for perishable goods)
+- **Understocking** results in lost sales, customer dissatisfaction, and missed revenue opportunities
 
 This project uses optimization algorithms to find the sweet spot that minimizes total costs while maintaining service levels.
 
-## 📊 Dataset
+## Why it matters
 
-The project analyzes inventory data (inventory_monitoring.csv) containing:
-- *Product ID* - Unique identifier for each product
-- *Store ID* - Store location identifier
-- *Stock Levels* - Current inventory quantities
-- *Supplier Lead Time* - Days required to restock
-- *Stockout Frequency* - How often items run out
-- *Reorder Point* - Threshold for triggering new orders
-- *Expiry Date* - Product expiration dates
-- *Warehouse Capacity* - Storage limitations
-- *Order Fulfillment Time* - Days to process orders
+In the baseline data, **stockouts drove 79.1% of total cost** ($9.5M of $12.0M), while **79.5% of warehouses ran below 30% capacity**. The business was understocking items that sell out and leaving storage idle. Diagnosing that imbalance, and quantifying what fixing it is worth, is the core of the project.
 
-## 🛠️ Technologies Used
+## Data
 
-- *Python 3.x* - Primary programming language
-- *Pandas & NumPy* - Data manipulation and numerical computing
-- *SciPy* - Optimization algorithms (linear programming, minimization)
-- *Matplotlib & Seaborn* - Data visualization
-- *Google Colab* - Development environment
+`inventory_monitoring.csv`: 10,000 product–store records containing:
+- **Product ID**: unique identifier for each product
+- **Store ID**: store location identifier
+- **Stock Levels**: current inventory quantities
+- **Supplier Lead Time**: days required to restock
+- **Stockout Frequency**: how often items run out
+- **Reorder Point**: threshold for triggering new orders
+- **Expiry Date**: product expiration dates
+- **Warehouse Capacity**: storage limitations
+- **Order Fulfillment Time**: days to process orders
 
-## 🚀 Key Features
+## Approach
 
-- *Data Analysis*: Comprehensive exploration of inventory patterns and trends
-- *Optimization Models*: Mathematical formulations to determine optimal stock levels
-- *Predictive Analytics*: Forecasting demand and identifying reorder points
-- *Visualization*: Clear charts and graphs showing insights and recommendations
-- *Cost Minimization*: Balancing holding costs, ordering costs, and stockout costs
+1. **Cleaning and feature engineering:** derived holding cost, stockout cost, total cost, capacity utilization, and a four-tier stockout-risk category (Low / Medium / High / Critical).
+2. **Exploratory and statistical analysis:** correlation analysis, plus hypothesis tests on what drives stockouts (high vs. low stockout products' stock levels, and lead time vs. stockout frequency; neither was significant at α = 0.05).
+3. **Optimization model**
 
-## 📁 Project Structure
+   - Decision variable: stock level for each product
+   - Objective: `Total Cost = 0.5 × stock + 100 × stockout_freq × exp(−0.002 × (stock − current_stock))`
+   - Constraint: `0 ≤ stock ≤ warehouse_capacity`
 
+4. **Solver benchmark:** compared four optimization methods on cost, stock change, and runtime.
 
-BigData-and-Optimization-main/
-├── 6304FinalProj.ipynb           # Main Jupyter notebook with analysis
-├── inventory_monitoring.csv       # Dataset with inventory information
-├── Final_Report_Optimization.docx # Detailed project report
-├── INVENTORY OPTIMIZATION FOR RETAIL (1).pdf # Project documentation
-└── README.md                      # This file
+## Results
 
+| Method | Total cost | Cost reduction | Runtime |
+|---|---|---|---|
+| Baseline | $12,005,895 | n/a | n/a |
+| **Line search (gradient descent + Armijo backtracking)** | **$8,093,970** | **32.58%** | 0.47 s |
+| Stochastic gradient descent (mini-batch) | $9,441,058 | 21.36% | 0.29 s |
+| Trust region (`trust-constr`) | $9,635,388 | 19.74% | 80.4 s |
+| Conjugate gradient | $12,228,979 | −1.86% (no constraint handling) | 0.14 s |
 
-## 💡 How It Works
+**Where the stock moved (line search):** Critical-risk products rose 118% (≈505 → 1,101 units on average), High-risk 98%, Medium 61%, and Low-risk only 7%. The optimizer concentrated inventory where stockouts were most expensive.
 
-1. *Data Loading*: Import and preprocess inventory data
-2. *Exploratory Analysis*: Identify patterns, trends, and correlations
-3. *Optimization Modeling*: Apply mathematical optimization techniques
-4. *Solution Generation*: Calculate optimal inventory levels
-5. *Visualization*: Present results through intuitive charts
-6. *Recommendations*: Provide actionable insights for inventory management
+## Takeaways
 
-## 🔧 Getting Started
+- Constraint handling matters more than speed: conjugate gradient was fastest but broke capacity limits and *increased* cost.
+- Simple, well-tuned first-order methods (line search) beat a heavier constrained solver on both cost and runtime at this scale.
+- The cost function's decay parameter (0.002) is an assumption; in production it would be calibrated from historical sales-loss data.
 
-### Prerequisites
-bash
-pip install pandas numpy scipy matplotlib seaborn
-
-
-### Running the Analysis
-1. Clone this repository
-2. Open 6304FinalProj.ipynb in Jupyter Notebook or Google Colab
-3. Upload the inventory_monitoring.csv file when prompted
-4. Run all cells sequentially
-
-## 📈 Expected Outcomes
-
-- Optimal reorder quantities for each product
-- Recommended safety stock levels
-- Cost savings analysis
-- Improved service level metrics
-- Reduced waste and stockouts
-
-## 🎓 Use Cases
+## Use cases
 
 This methodology can be applied to:
 - Retail stores (grocery, electronics, clothing)
@@ -94,8 +72,27 @@ This methodology can be applied to:
 - Pharmaceutical inventory management
 - Any business with inventory challenges
 
-This project is available for educational and research purposes.
+## Tech stack
+
+Python · pandas · NumPy · SciPy (`optimize`) · Matplotlib · Seaborn · Google Colab
+
+## Files
+
+| File | Contents |
+|---|---|
+| `6304FinalProj.ipynb` | Full analysis: cleaning, EDA, statistical tests, optimization, solver comparison |
+| `inventory_monitoring.csv` | Dataset |
+| `Final_Report_Optimization.docx` | Written report |
+| `INVENTORY OPTIMIZATION FOR RETAIL (1).pdf` | Presentation |
+
+## Run it
+
+```bash
+pip install pandas numpy scipy matplotlib seaborn
+```
+
+Open `6304FinalProj.ipynb` in Jupyter or Colab, upload `inventory_monitoring.csv` when prompted, and run all cells.
 
 ---
 
-*Note*: This project was developed as part of a Big Data and Optimization course to demonstrate practical applications of mathematical optimization in real-world business scenarios.
+*Note: This project was developed as part of a Big Data and Optimization course (M.S. Applied Statistics & Data Science, The University of Texas at Arlington) to demonstrate practical applications of mathematical optimization in real-world business scenarios.*
